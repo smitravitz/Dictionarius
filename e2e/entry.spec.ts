@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { asTheApp } from "./as-the-app";
 
-// A word's entry and its peek, on the fixture's made-up definitions:
+// A word's entry, holding a word to copy it, on the fixture's made-up definitions:
 // "ingot" (noun with a pronunciation and origin, then verb), "zorbles" (plural
 // of "zorble"), "turkeyword" and "Turkeyword" (one search key, two written
 // forms), "gapword" (an everyday meaning, then a slur). Words from the plain
@@ -238,20 +238,6 @@ test("opened with no signal, the definitions come once it's back, not 'no defini
   await expect(entry(page).locator(".meaning")).toHaveCount(3);
 });
 
-test("with no signal, held on a word, the peek says its definitions couldn't be downloaded", async ({ page }) => {
-  let signal = true;
-  await definitionsNetwork(page, (range) => (wholeFileHeld(range) ? "held" : signal ? "through" : "lost"));
-  await open(page);
-  signal = false;
-  await page.locator("#q").fill("ingot");
-  await page.locator("#q").blur();
-  const box = (await page.locator('li.word[aria-label="ingot"] .frag').boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await expect(page.locator("#peek")).toContainText("Waiting for a connection.");
-  await page.mouse.up();
-});
-
 test("the Android app, which downloads nothing, says its definitions are still loading", async ({ page }) => {
   await asTheApp(page);
   const release = await holdDefinitions(page);
@@ -333,7 +319,13 @@ test("a word without definitions says so", async ({ page }) => {
   await expect(entry(page).locator(".entry-note")).toHaveText("No definition for this word in the app yet.");
 });
 
-test("holding a word peeks at its first meanings until it's let go, without opening it", async ({ page }) => {
+/** What the page's clipboard holds (Chromium lets a test read it once allowed). */
+async function clipboard(page: Page): Promise<string> {
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+test("holding a word copies it, says so over its row, and doesn't open it", async ({ page, browserName, context }) => {
+  if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page);
   await page.locator("#q").fill("ingot");
   await page.locator("#q").blur();
@@ -341,17 +333,17 @@ test("holding a word peeks at its first meanings until it's let go, without open
   const box = (await word.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  const peek = page.locator("#peek");
-  await expect(peek).toBeVisible();
-  await expect(peek.locator(".word-class-name")).toHaveText("noun");
-  await expect(peek.locator(".meanings > li")).toHaveText(["A made-up bar of cast metal.", /A made-up sub-meaning\./]);
-  await expect(peek.locator(".peek-more")).toHaveText("+ 1 more · tap the word for all");
+  const note = page.locator("#copied");
+  await expect(note).toHaveText("Copied “ingot”");
+  await expect(note).toBeVisible();
+  if (browserName === "chromium") expect(await clipboard(page)).toBe("ingot");
   await page.mouse.up();
-  await expect(peek).toBeHidden();
   await expect(entry(page)).toBeHidden();
+  await expect(note).toBeHidden({ timeout: 3000 }); // gone by itself
 });
 
-test("holding between two rows peeks the nearer word, not the position slider", async ({ page }) => {
+test("holding between two rows, or just past a word's end, copies the nearer word, not the position slider", async ({ page, browserName, context }) => {
+  if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page);
   await page.locator("#q").fill("ingot");
   await page.locator("#q").blur();
@@ -361,12 +353,33 @@ test("holding between two rows peeks the nearer word, not the position slider", 
   // The row's bottom edge: well below its letters, in the gap before the next row.
   await page.mouse.move(letters.x + letters.width / 2, box.y + box.height - 3);
   await page.mouse.down();
-  const peek = page.locator("#peek");
-  await expect(peek).toBeVisible();
-  await expect(peek.locator(".word-class-name")).toHaveText("noun"); // ingot's
+  await expect(page.locator("#copied")).toHaveText("Copied “ingot”");
   await expect(page.locator(".slider")).not.toHaveClass(/\bon\b/);
   await page.mouse.up();
-  await expect(peek).toBeHidden();
+  // A fingertip past the word's last letter still holds the word.
+  await page.mouse.move(letters.x + letters.width + 20, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.locator("#copied")).toHaveText("Copied “ingot”");
+  await expect(page.locator(".slider")).not.toHaveClass(/\bon\b/);
+  await page.mouse.up();
+});
+
+test("a tapped word pulses, quickly, then its page opens", async ({ page }) => {
+  await open(page);
+  await page.locator("#q").fill("ingot");
+  await page.locator("#q").blur();
+  const pulsing = await page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>('li.word[aria-label="ingot"]')!;
+    row.click();
+    const line = row.querySelector<HTMLElement>(".line")!;
+    const [pulse] = line.getAnimations();
+    const entryHidden = document.getElementById("entry")!.hidden;
+    return { pulse: !!pulse, duration: pulse?.effect?.getComputedTiming().duration, entryHidden };
+  });
+  expect(pulsing.pulse).toBe(true);
+  expect(pulsing.duration).toBeLessThanOrEqual(200);
+  expect(pulsing.entryHidden).toBe(true); // not yet: the pulse first
+  await expect(page.locator("#entry-word")).toHaveText("ingot");
 });
 
 /** A quick flick across the middle of the screen: "right" steps back, "left" forward. */

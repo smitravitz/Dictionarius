@@ -1,8 +1,7 @@
 /**
  * What a word's entry shows, from its definitions (src/definitions.ts): each
  * written form's word classes in order, numbered meanings with their labels,
- * and safe search's meanings left out and counted. The peek, shown while a
- * word in the results is held, is the start of the same view.
+ * and safe search's meanings left out and counted.
  */
 import type { Definition } from "./definitions";
 
@@ -57,12 +56,6 @@ export interface EntryView {
   origin?: string;
 }
 
-export interface PeekView extends ClassView {
-  /** meanings in the entry beyond the ones shown */
-  more: number;
-  hidden: number;
-}
-
 /** A word's entry: with `safe`, vulgar, offensive and slur meanings are left out. */
 export function entryView(definitions: readonly Definition[], { safe }: { safe: boolean }): EntryView {
   let hidden = 0;
@@ -88,15 +81,6 @@ export function entryView(definitions: readonly Definition[], { safe }: { safe: 
   }
   const [origin] = origins;
   return origins.size === 1 ? { classes, hidden, ipa, origin } : { classes, hidden, ipa };
-}
-
-/** The peek: the first word class's first `count` meanings; null when nothing is left to show. */
-export function peekView(view: EntryView, count = 2): PeekView | null {
-  const first = view.classes[0];
-  if (!first) return null;
-  const meanings = first.meanings.slice(0, count).map(({ example: _example, ...m }) => m); // a peek is meanings only
-  const total = view.classes.reduce((sum, c) => sum + c.meanings.length, 0);
-  return { ...first, meanings, more: total - meanings.length, hidden: view.hidden };
 }
 
 /** A meaning's links: its plural's or spelling's words, then Wiktionary's, each once. */

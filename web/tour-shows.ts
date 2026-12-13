@@ -9,7 +9,7 @@
  *   word, the real slider opens by itself, and the touch slides out and back, the histogram
  *   and the list following it frame by frame; then it lets go, the list put back where it
  *   was. Not done within 5 still seconds: shown again.
- * - peeked: whole words lit in turn, in no particular order, each once before any again
+ * - copied: whole words lit in turn, in no particular order, each once before any again
  *   (ShuffleBag), until the person holds one.
  * - filtered: the funnel lit; once its sheet is open, its wheels in turn, left then right:
  *   each lit (the wheel with its label, not the whole section) while a touch swipes it up a
@@ -421,7 +421,7 @@ export function tourShows(parts: ShowParts): Record<TourEvent, Show> {
     return 0;
   }
 
-  const peeked: Show = (stage) => {
+  const copied: Show = (stage) => {
     const lines = () => rowsInView(stage).map((row) => row.querySelector<HTMLElement>(".line")).filter((line): line is HTMLElement => !!line && !!lettersOf(line));
     lightInTurn(stage.signal, lines, lettersOf);
   };
@@ -519,7 +519,7 @@ export function tourShows(parts: ShowParts): Record<TourEvent, Show> {
   return {
     searched,
     scrubbed,
-    peeked,
+    copied,
     filtered: sheet(() => parts.funnel, () => parts.filters, wheelsInTurn),
     // Its options lit in turn, top to bottom.
     set: sheet(() => parts.cog, () => parts.settings, (signal) =>

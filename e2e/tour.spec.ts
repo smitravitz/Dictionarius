@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 
-// The first-run tour: five things (search, scrub, peek, filters, settings), in order, each
+// The first-run tour: five things (search, scrub, copy, filters, settings), in order, each
 // shown first and then asked for, by lighting what to touch: a see-through highlight drawn
 // by the thing itself, so it moves with it, and only ever fading or pulsing smoothly. The
 // slider has nothing to light (it's held in the empty space beside a word), so a touch
@@ -81,11 +81,11 @@ async function scrubAt(page: Page, at: { x: number; y: number }, letGo = true) {
   if (letGo) await page.mouse.up();
 }
 
-/** Press and hold a word: its peek opens; let go unless told to keep holding. */
+/** Press and hold a word: it's copied; let go unless told to keep holding. */
 async function holdAt(page: Page, at: { x: number; y: number }, letGo = true) {
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
-  await expect(page.locator("#peek")).toBeVisible();
+  await expect(page.locator("#copied")).toBeVisible();
   if (letGo) await page.mouse.up();
 }
 
@@ -194,9 +194,9 @@ test("a first run is shown five things, one at a time, and moves on as each is d
   await scrubAt(page, await middle(page, "#coach-touch"));
   await expect(count(page)).toHaveText("3 of 5");
   await expect(touch(page)).toBeHidden();
-  await expect(words(page)).toHaveText("Press & Hold a word to peek at what it means:");
+  await expect(words(page)).toHaveText("Press & Hold a word to copy it:");
 
-  // 3. Hold the lit word: its peek.
+  // 3. Hold the lit word: it's copied.
   await expect(page.locator('.line[data-tour-lit="on"]')).toHaveCount(1);
   await holdAt(page, await lightMiddle(page));
   await expect(count(page)).toHaveText("4 of 5");
@@ -248,7 +248,7 @@ test("each step waits for its own action: nothing done early counts", async ({ p
   await page.locator("#examples button.tile").first().click();
   await expect(count(page)).toHaveText("2 of 5");
 
-  // A peek, the filters or the settings during the scrubber's step: not yet.
+  // A copy, the filters or the settings during the scrubber's step: not yet.
   await holdAt(page, await wordOnScreen(page));
   for (const [button, sheet] of [["#filters-open", "#filters"], ["#settings-open", "#settings"]]) {
     await page.locator(button).click();
@@ -257,7 +257,7 @@ test("each step waits for its own action: nothing done early counts", async ({ p
   await page.waitForTimeout(1000);
   await expect(count(page)).toHaveText("2 of 5");
 
-  // The scrubber: on to the peek; the cog there doesn't skip it.
+  // The scrubber: on to the copy; the cog there doesn't skip it.
   await scrubAt(page, await middle(page, "#coach-touch"));
   await expect(count(page)).toHaveText("3 of 5");
   await page.locator("#settings-open").click();
@@ -285,7 +285,7 @@ test("nothing new shows while the person is still holding: the next step waits f
   await page.mouse.up();
   await expect(count(page)).toHaveText("3 of 5", { timeout: 3000 });
 
-  // The peek, held on: the same.
+  // The copy, held on: the same.
   await holdAt(page, await lightMiddle(page), false);
   await page.waitForTimeout(1500);
   await expect(count(page)).toHaveText("3 of 5 ✓");
@@ -312,7 +312,7 @@ test("the highlight is smooth: it only fades and pulses, eased, and never jumps"
   test.setTimeout(90_000 + LOAD_MS);
   await firstRun(page, "no-preference");
   // How it looks, frame by frame, from the start screen's fragments through the scrubber's show
-  // and its asking, to the peek's words: every highlight's opacity changes no faster than a
+  // and its asking, to the copy step's words: every highlight's opacity changes no faster than a
   // gentle fade, so nothing pops in, out or flickers, however one hands over to the next.
   await page.evaluate(() => {
     // Only what's on screen: a row the list took away, or a screen that was hidden, takes
@@ -521,7 +521,7 @@ test("a finger already on the list when the scrubber's show is due keeps it: no 
   await expect(count(page)).toHaveText("3 of 5"); // and the person's own go counted
 });
 
-test("the peek step lights whole words, see-through and borderless, in no particular order, each once before any again", { tag: "@release" }, async ({ page }) => {
+test("the copy step lights whole words, see-through and borderless, in no particular order, each once before any again", { tag: "@release" }, async ({ page }) => {
   test.setTimeout(120_000 + LOAD_MS);
   await firstRun(page, "no-preference");
   await searchByTyping(page);
@@ -769,16 +769,18 @@ test("the ? beside the cog shows How It Works, and Tutorial starts the tour over
   await expect(sheet.getByRole("heading")).toHaveText("How It Works");
   await expect(sheet.locator("dt")).toHaveText([
     "Search a fragment",
-    "Hold a word",
+    "Add AND, OR, NOT",
     "Tap a word",
+    "Hold a word",
     "Hold beside a word, then slide",
     "Tap the funnel",
     "Tap the cog",
   ]);
   await expect(sheet.locator("dd")).toHaveText([
     "to find every word containing it",
-    "to peek at its meaning",
+    "to narrow it by letters: ate AND b OR NOT c",
     "to open its full entry",
+    "to copy it",
     "to move where the fragment lands mid-word",
     "to filter words by length",
     "to choose what the list shows, like safe search",

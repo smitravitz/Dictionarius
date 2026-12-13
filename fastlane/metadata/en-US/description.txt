@@ -5,12 +5,13 @@ Type "eren" and get serene, coherent, adherence: every word with your letters an
 SEARCH INSIDE WORDS
 • Any fragment of a word finds every word that contains it, lined up on your letters: the exact word, then words that start with it, then those with one letter before it, two, and so on.
 • A summary counts how many words start with, end with and contain your letters.
+• Narrow it with AND, OR and NOT: "ate AND b OR NOT c" keeps the words with "ate" that have a b or no c.
 • Hold beside a word and slide to jump to words where your letters come later or earlier. A small graph shows how many there are at each place.
 
 READ THE WORD
-• Hold a word for a peek at its first meanings.
-• Tap it for the full entry: meanings, an example of each in use, pronunciation and origin.
+• Tap a word for the full entry: meanings, an example of each in use, pronunciation and origin.
 • Words inside a definition open their own entries. Swipe to step back and forward through the words you followed.
+• Hold a word to copy it.
 
 MAKE IT YOURS
 • Set a word length with two roller wheels.

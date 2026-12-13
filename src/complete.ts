@@ -1,6 +1,8 @@
 import type { HeadwordIndex, OffsetWalk } from "./headword-index";
 import { normalize } from "./normalize";
 import { Filters, type FilterInfo, type FilterState, type SafeSearchOverrides, type WordFilter } from "./filters";
+import { conditionKey, parseQuery, type Query } from "./query";
+import { Conditions, type Preparing } from "./conditions";
 
 export type { SafeSearchOverrides } from "./filters";
 
@@ -55,12 +57,16 @@ export class Completer {
   private readonly ranks: Uint16Array;
   private readonly maxRank: number;
   private readonly filters: Filters;
+  private readonly conditions: Conditions;
+  /** The last condition's words left out (what a list being scrolled asks again and again). */
+  private hidden: { key: string; bits: Uint32Array } | null = null;
 
   constructor(
     private readonly index: HeadwordIndex,
     overrides: SafeSearchOverrides = {},
   ) {
     this.filters = new Filters({ index, overrides });
+    this.conditions = new Conditions(index);
     const k = index.size;
     this.ranks = new Uint16Array(k);
     let maxRank = 0;
@@ -73,14 +79,41 @@ export class Completer {
     this.maxRank = maxRank;
   }
 
-  /** All matches for what the user typed. Cheap to create; work happens as
-   *  cursors and counts ask for it. */
+  /** All matches for what the user typed: a fragment, and any conditions after it
+   *  (src/query.ts). Cheap to create; work happens as cursors and counts ask for it,
+   *  except a condition's letters the first time they're used (see `preparing`). */
   search(typed: string, options: SearchOptions = {}): Matches {
-    const query = normalize(typed);
+    const parsed = parseQuery(typed);
+    const query = parsed.fragment;
     // Separator bytes would match word boundaries; a normalized query has none.
     const exactId = query && !/[\u0000\u0001]/.test(query) ? this.index.exact(query) : null;
-    const filter = this.filters.compile(options.filters);
-    return new Matches(this.index, this.ranks, this.maxRank, query, exactId, filter);
+    const filter = this.filters.compile(options.filters, this.conditionHides(parsed));
+    return new Matches(this.index, this.ranks, this.maxRank, query, exactId, filter, parsed);
+  }
+
+  /** What a search for `typed` must work out before it answers at once (the words of
+   *  each fragment its conditions name, the first time), to be done in slices; null
+   *  when there's nothing. */
+  preparing(typed: string): Preparing | null {
+    return this.conditions.prepare(parseQuery(typed).condition);
+  }
+
+  /** The words a query's conditions leave out, or null when it has none. */
+  private conditionHides(parsed: Query): { key: string; bits: Uint32Array } | null {
+    if (!parsed.condition && !parsed.none) return null;
+    const key = parsed.none ? "none" : conditionKey(parsed.condition!);
+    if (this.hidden?.key === key) return this.hidden;
+    const words = (this.index.size + 31) >>> 5;
+    const bits = new Uint32Array(words);
+    if (parsed.none) bits.fill(0xffffffff);
+    else {
+      const keeps = this.conditions.keeps(parsed.condition!);
+      for (let w = 0; w < words; w++) bits[w] = ~keeps[w];
+    }
+    const extra = words * 32 - this.index.size;
+    if (extra > 0) bits[words - 1] &= 0xffffffff >>> extra;
+    this.hidden = { key, bits };
+    return this.hidden;
   }
 
   /** Work out which words `filters` leaves out now rather than on the next
@@ -135,6 +168,8 @@ export function countsOf(m: Matches, filters: string): Counts {
 }
 
 export class Matches {
+  /** Which search this is: the fragment, and its conditions if any (src/query.ts). */
+  readonly key: string;
   /** Words that start with the query (the exact match included). */
   readonly starts: number;
   /** Words that end with the query; with filters, null until `complete`
@@ -169,7 +204,10 @@ export class Matches {
     private readonly exactId: number | null,
     /** the words left out, or null when none are */
     private readonly filter: WordFilter | null,
+    /** what was typed, read: `query` is its fragment */
+    readonly parsed: Query = { fragment: query, condition: null, none: false, key: query },
   ) {
+    this.key = parsed.key;
     // Separator bytes would match word boundaries; a normalized query has none.
     const usable = query !== "" && !/[\u0000\u0001]/.test(query);
     const { start, count } = usable ? index.prefix(query) : { start: 0, count: 0 };

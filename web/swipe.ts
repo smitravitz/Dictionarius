@@ -4,7 +4,7 @@
  * leftward forward, as pages turn.
  *
  * Only touch flicks count, and only quicker than a hold, so the position
- * slider (a hold, then a slide) and the peek never read as one. Touch events
+ * slider (a hold, then a slide) and a held word (copied) never read as one. Touch events
  * are used because they keep coming while the browser scrolls; a flick that
  * scrolled a row sideways (a long word) was that, not a swipe.
  */

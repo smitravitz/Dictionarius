@@ -50,7 +50,7 @@ describe("PressClassifier", () => {
     expect(HOLD_MS).toBeGreaterThanOrEqual(250); // still a hold, not a slow tap
   });
 
-  it("opens the slider a beat after a peek would, still before the phone's long-press", () => {
+  it("opens the slider a beat after a held word would, still before the phone's long-press", () => {
     expect(ARM_MS).toBeGreaterThan(HOLD_MS);
     expect(ARM_MS).toBeLessThan(400);
   });
@@ -99,11 +99,11 @@ describe("PressClassifier", () => {
     expect(lifted.click()).toBe("suppress");
   });
 
-  it("peeks at a held word until it's let go, and doesn't let it open the word", () => {
+  it("holds a word (to copy it) until it's let go, and doesn't let it open the word", () => {
     const c = new PressClassifier();
     c.down(press({ onWord: true }));
     expect(c.hold()).toEqual({ type: "hold-word" });
-    expect(c.move(1, 140, 230)).toBeNull(); // the peek stays put while the finger wanders
+    expect(c.move(1, 140, 230)).toBeNull(); // the held word stays held while the finger wanders
     expect(c.up(1)).toEqual({ type: "release-word" });
     expect(c.click()).toBe("suppress");
     c.down(press({ onWord: true }));

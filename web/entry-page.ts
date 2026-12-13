@@ -2,10 +2,9 @@
  * Draws a word's definitions (src/entry-view.ts shapes them): on the entry
  * page, its pronunciations and origin brief (folded when long), then every
  * word class with numbered meanings whose linked words open their own
- * entries, as on Wiktionary, each followed by an example of its use; in the
- * peek card, the first meanings only.
+ * entries, as on Wiktionary, each followed by an example of its use.
  */
-import { glossParts, type EntryView, type MeaningView, type PeekView } from "../src/entry-view";
+import { glossParts, type EntryView, type MeaningView } from "../src/entry-view";
 import { clamp } from "./clamp";
 import { stillWorking } from "./dots";
 import { SHELL } from "./shell";
@@ -74,33 +73,8 @@ export function renderEntry(
   else note.hidden = true;
 }
 
-/** Fill the peek card: the word, its first word class and meanings, and how many more. */
-export function renderPeek(card: HTMLElement, word: string, peek: PeekView | null, nothing: string) {
-  card.replaceChildren();
-  const head = el("p", "peek-head");
-  const title = el("span", "peek-word");
-  title.textContent = word;
-  head.append(title);
-  card.append(head);
-  if (!peek) {
-    const note = el("p", "peek-more");
-    note.textContent = nothing;
-    card.append(note);
-    return;
-  }
-  const name = el("span", "word-class-name");
-  name.textContent = peek.pos;
-  head.append(name);
-  card.append(meanings(peek.meanings, null));
-  if (peek.more > 0) {
-    const more = el("p", "peek-more");
-    more.textContent = `+ ${peek.more} more · tap the word for all`;
-    card.append(more);
-  }
-}
-
 /** Numbered meanings: labels first ("archaic"), then the gloss with its links
- *  as buttons (or plain words when `open` is null: the peek can't be tapped),
+ *  as buttons (or plain words when `open` is null),
  *  then an example of use, if it has one. */
 function meanings(list: readonly MeaningView[], open: OpenWord | null): HTMLOListElement {
   const ol = el("ol", "meanings");

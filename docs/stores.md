@@ -93,8 +93,9 @@ screen, a search and a word's page. Neither has a finger, a notch or a phone's m
 - It opens dark, with no white flash, and the status bar's icons are light.
 - A search shows results as you type; a word's page shows meanings, examples, origin and
   pronunciation at once (definitions are read in place, a block at a time).
-- Holding a word peeks without iOS's own text-selection menu appearing; holding beside a
-  word opens the slider, with a tick under the finger.
+- Holding a word copies it (paste it somewhere to check) without iOS's own text-selection
+  menu appearing, and the note says "Copied"; holding beside a word opens the slider, with a
+  tick under the finger.
 - Swiping steps through words; the navigation buttons work (an iPhone has no Back button).
 - The keyboard doesn't zoom the page or cover the results; the notch and home bar are clear.
 - A Wiktionary link opens in Safari, not inside the app.

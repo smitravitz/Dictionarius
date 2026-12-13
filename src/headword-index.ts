@@ -22,9 +22,9 @@ const FLAG_EXPLICIT = 8;
 export type WordShape = 0 | 1 | 2;
 
 /** How a word column stores one value per word (docs/index-format.md, "Word
- *  columns"): "u8" is a byte per word; "bits" is a bit per word, id i being
- *  bit (i % 32) of little-endian u32 number i >> 5. */
-export type ColumnType = "u8" | "bits";
+ *  columns"): "u8" is a byte per word; "u32" four (little-endian); "bits" is a
+ *  bit per word, id i being bit (i % 32) of little-endian u32 number i >> 5. */
+export type ColumnType = "u8" | "u32" | "bits";
 
 /** Nodes at most this big are expanded by reading their BWT bytes; bigger ones
  *  by asking every symbol's rank (cheaper only for very wide ranges). */
@@ -123,11 +123,11 @@ export class HeadwordIndex {
    * (older builds, or a build without the data behind it).
    */
   column(name: string, type: "u8"): Uint8Array | null;
-  column(name: string, type: "bits"): Uint32Array | null;
+  column(name: string, type: "u32" | "bits"): Uint32Array | null;
   column(name: string, type: ColumnType): Uint8Array | Uint32Array | null {
     const bytes = this.s.raw.get(name);
     if (!bytes) return null;
-    const size = type === "u8" ? this.size : ((this.size + 31) >>> 5) * 4;
+    const size = type === "u8" ? this.size : type === "u32" ? this.size * 4 : ((this.size + 31) >>> 5) * 4;
     if (bytes.byteLength !== size) throw new Error(`corrupt index: column ${name} isn't ${type}, one per word`);
     return type === "u8" ? bytes : new Uint32Array(bytes.buffer, bytes.byteOffset, size / 4);
   }

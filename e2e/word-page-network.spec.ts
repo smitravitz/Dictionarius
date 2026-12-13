@@ -189,38 +189,6 @@ for (const [what, files] of cases) {
     const frames = await framesOf(page);
     expectNothingLate(frames, frames.at(-1)!, what);
   });
-
-  test(`${what} slow to come: the peek shows at once, nothing late`, async ({ page }) => {
-    const { key } = await word();
-    const net = network(page);
-    await net.ready;
-    net.state.slow = files;
-    await openApp(page);
-    await page.locator("#q").fill(key);
-    await page.locator("#q").blur();
-    await page.evaluate(() => {
-      const seen: string[] = [];
-      (window as unknown as { peekFrames: string[] }).peekFrames = seen;
-      const look = () => {
-        const peek = document.getElementById("peek");
-        if (peek && !peek.hidden && peek.getBoundingClientRect().height > 0) {
-          const frame = `${peek.querySelectorAll(".meanings > li").length} meanings · ${(peek.textContent ?? "").length} characters`;
-          if (seen.at(-1) !== frame) seen.push(frame);
-        }
-        requestAnimationFrame(look);
-      };
-      requestAnimationFrame(look);
-    });
-    const row = page.locator(`li.word[aria-label="${key}"] .frag`).first();
-    const box = (await row.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await expect(page.locator("#peek .meanings > li").first()).toBeVisible({ timeout: 30_000 });
-    await page.waitForTimeout(300);
-    const frames = await page.evaluate(() => (window as unknown as { peekFrames: string[] }).peekFrames);
-    expect(frames, `${what}: the peek showed part of itself, or a part came late`).toHaveLength(1);
-    await page.mouse.up();
-  });
 }
 
 // No answer at all, never: the page may not wait for good. It says so by the reader's
