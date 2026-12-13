@@ -115,7 +115,7 @@ test("a set filter is named under the totals, and its cross clears it", async ({
   await expect(line).toBeHidden();
   await expect(funnel).not.toHaveAttribute("data-active", "");
   // The summary keeps the filtered count until the new one is in: wait for it.
-  const inAll = async () => Number((await page.locator("#summary").textContent())?.match(/([\d,]+) in all$/)?.[1].replace(/,/g, "") ?? 0);
+  const inAll = async () => Number((await page.locator("#summary").textContent())?.match(/([\d,]+) in all$/)?.[1]?.replace(/,/g, "") ?? 0);
   await expect.poll(inAll).toBeGreaterThan(filtered);
   await funnel.click(); // the wheels say Any again
   await expect(page.getByRole("spinbutton", { name: "Minimum word length" })).toHaveAttribute("aria-valuetext", "Any");
