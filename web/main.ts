@@ -5,6 +5,7 @@ import "./styles.css";
 
 import type { Suggestion } from "../src/complete";
 import { normalize } from "../src/normalize";
+import { describeCondition, parseQuery, type Query } from "../src/query";
 import { sourcePageUrl } from "../src/attribution";
 import type { Counts, FromWorker, ToWorker } from "./protocol";
 import { ResultsList } from "./results-list";
@@ -16,11 +17,11 @@ import { LANES, FRAGMENTS, lanesOf, tileWeight } from "./examples";
 import { FILTERS, describeRange, filterKey, type FilterInfo, type Range } from "../src/filters";
 import { loadFilters, saveFilter } from "./saved-filters";
 import { FiltersPanel } from "./filters-panel";
-import { entryView, peekView } from "../src/entry-view";
+import { entryView } from "../src/entry-view";
 import type { Definition } from "../src/definitions";
 import { renderEntry, type EntryContent } from "./entry-page";
 import { fitClamps } from "./clamp";
-import { Peek } from "./peek";
+import { CopyNote } from "./copy-word";
 import { pulse } from "./haptics";
 import { Trail } from "../src/trail";
 import { Swipes, type SwipeDirection } from "./swipe";
@@ -65,7 +66,8 @@ function loaderDone() {
 
 let seq = 0; // id of the latest search; older answers are ignored
 let ready = false;
-let query = ""; // the normalized query on screen
+let query = ""; // the search on screen, by its key (src/query.ts): the normalized fragment, and any conditions
+let typed: Query = parseQuery(""); // what was typed, read: the fragment searched for and its conditions
 let counts: Counts | null = null; // for `query`
 let seeking = -1; // the position a seek is on its way to
 // A suggestion tapped and on its way: its list, and its text in the box, show together once
@@ -88,7 +90,7 @@ const list = new ResultsList(scroller, $("results"), {
 const slider = new OffsetSlider(frame, {
   state: () =>
     query && counts && counts.occurrences > 0
-      ? { query, byOffset: counts.byOffset, complete: counts.total !== null, current: list.topOffset() }
+      ? { query: typed.fragment, byOffset: counts.byOffset, complete: counts.total !== null, current: list.topOffset() }
       : null,
   change: (value) => seek(value),
 });
@@ -108,11 +110,8 @@ new ScrollerGestures(scroller, {
     coach.did("scrubbed"); // held and slid: the tour's second step (the next waits for the finger to lift)
   },
   holdEnd: () => slider.close(),
-  peek: (target) => peekAt(target),
-  unpeek: () => {
-    peekSeq++; // an answer still on its way is for a peek that's over
-    peek.hide();
-  },
+  copy: (target) => copyAt(target),
+  copyEnd: () => void copyNote.released(),
 });
 
 // Anywhere else, a finger's tap off the box puts the keyboard away (tap-away.ts): Safari's
@@ -186,8 +185,29 @@ function showActiveFilters() {
     line.append(words, clear);
     lines.push(line);
   }
+  if (typed.condition) lines.unshift(conditionLine(describeCondition(typed.condition)));
   activeFilters.replaceChildren(...lines);
   activeFilters.hidden = !query || lines.length === 0;
+}
+
+/** The search's conditions in words, as the filters are shown, with a cross that takes
+ *  them out of the box (the fragment stays). */
+function conditionLine(text: string): HTMLElement {
+  const line = document.createElement("p");
+  line.className = "active-filter condition";
+  const words = document.createElement("span");
+  words.textContent = `Only words ${text}`;
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "clear-filter";
+  clear.setAttribute("aria-label", "Clear the conditions");
+  clear.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>`;
+  clear.addEventListener("click", () => {
+    input.value = typed.fragment;
+    search(input.value);
+  });
+  line.append(words, clear);
+  return line;
 }
 
 /** A range filter back on Any: the wheels too, and the funnel's dot gone. */
@@ -300,6 +320,9 @@ worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
     case "starter":
       toKeep = data;
       show(data.words, data.filters);
+      break;
+    case "preparing":
+      if (data.seq === seq && !counts) summary.textContent = "Searching…";
       break;
     case "progress":
       arrived = data.share;
@@ -458,7 +481,8 @@ function reveal(data: Extract<FromWorker, { type: "rows" }>) {
 
 function search(text: string) {
   leaveEntry();
-  const next = normalize(text);
+  typed = parseQuery(text);
+  const next = typed.key;
   if (next !== landing?.query) setLanding(null); // typed over it
   if (next !== query) {
     counts = null;
@@ -468,6 +492,15 @@ function search(text: string) {
   seeking = -1;
   seq++;
   showActiveFilters();
+  if (!query && typed.problem) {
+    // Conditions with nothing to search for: say so, over an empty list.
+    intro.hidden = true;
+    frame.hidden = false;
+    list.reset("");
+    summary.textContent = typed.problem;
+    settleHistory("results");
+    return;
+  }
   if (!query) {
     frame.hidden = true;
     intro.hidden = false;
@@ -487,7 +520,7 @@ function search(text: string) {
   frame.hidden = false;
   input.setAttribute("aria-expanded", "true");
   if (!ready) summary.textContent = stillLoading();
-  list.reset(query);
+  list.reset(typed.fragment);
   send({ type: "search", seq, query: text });
   settleHistory("results");
 }
@@ -515,13 +548,19 @@ const roughly = (n: number) => {
 
 function describe() {
   if (!counts) return;
-  const q = `“${query}”`;
+  const q = `“${typed.fragment}”`;
   if (counts.occurrences === 0) {
     summary.textContent = `No word contains ${q}. Try a shorter fragment.`;
     return;
   }
+  if (typed.none) {
+    summary.textContent = `No word with ${q} can meet these conditions.`;
+    return;
+  }
   if (counts.total === 0) {
-    summary.textContent = `Settings or filters hide every word with ${q}.`;
+    summary.textContent = typed.condition
+      ? `No word with ${q} meets these conditions.`
+      : `Settings or filters hide every word with ${q}.`;
     return;
   }
   // Unknown counts: the occurrences are close to the total without filters,
@@ -743,28 +782,15 @@ function leaveEntry() {
   source.href = WIKTIONARY;
 }
 
-// The peek: hold a word in the results to see its first meanings.
-const peek = new Peek($("peek"));
-let peekSeq = 0;
-function peekAt(target: Element) {
+// Hold a word in the results to copy it (web/copy-word.ts).
+const copyNote = new CopyNote($("copied"));
+function copyAt(target: Element) {
   const s = list.wordAt(target);
   const row = target.closest("li.word");
   if (!s || !row) return;
-  const seq = ++peekSeq;
   pulse();
-  void definitionsOf(s.id).then((found) => {
-    if (seq !== peekSeq) return; // let go already
-    const definitions = found === "unavailable" ? null : found;
-    const view = definitions ? entryView(definitions, { safe: safe() }) : null;
-    const why =
-      found === "unavailable"
-        ? "Waiting for a connection."
-        : view
-          ? "Its meanings are hidden by safe search."
-          : "No definition for this word in the app yet.";
-    peek.show(row, s.display, view ? peekView(view) : null, why);
-    coach.did("peeked");
-  });
+  void copyNote.held(s.display, row);
+  coach.did("copied"); // held: the tour's third step, whether or not the browser let it copy
 }
 
 window.addEventListener("popstate", (event) => {

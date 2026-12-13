@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 // A browser's start: the word list is tens of megabytes, so the app doesn't wait for it.
 // It shows as soon as its starter is in (a small file, src/starter.ts): the start screen,
-// its suggestions opening landed, their words' pages and peeks. The word list comes in
+// its suggestions opening landed, their words' pages. The word list comes in
 // the background; a search typed before it's in says how far along it is, then shows.
 
 /** Hold the word list back (gzipped or not) until `release()`; it's counted when asked for. */

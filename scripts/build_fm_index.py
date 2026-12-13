@@ -362,6 +362,26 @@ def word_lengths(keys):
     return np.array([min(len(key), 255) for key in keys], dtype=np.uint8)
 
 
+# LTRS column: bits 0-25 for a-z, then a hyphen, a space and an apostrophe
+# (src/conditions.ts reads the same bits; ADR-0006).
+LETTER_FLAGS = {"-": 26, " ": 27, "'": 28}
+
+
+def letter_masks(keys):
+    """Which letters each search key contains, as a u32 per word: the LTRS
+    column. Bit i is letter chr(97 + i) for a-z, then LETTER_FLAGS."""
+    out = np.zeros(len(keys), dtype="<u4")
+    for i, key in enumerate(keys):
+        mask = 0
+        for ch in set(key):
+            if "a" <= ch <= "z":
+                mask |= 1 << (ord(ch) - 97)
+            elif ch in LETTER_FLAGS:
+                mask |= 1 << LETTER_FLAGS[ch]
+        out[i] = mask
+    return out
+
+
 def candidate_keys(keys, forms_by_key, notes, hidden, allow=frozenset()):
     """(id, note) of each visible key with a form in `notes` (word -> why),
     for review: a key written another way ("as Name: main meaning") or
@@ -1031,6 +1051,7 @@ def main():
     # Per-word columns the app filters by (see "Word columns" in docs/index-format.md).
     lengths = word_lengths(keys)
     sections.append(("LEN", lengths))
+    sections.append(("LTRS", letter_masks(keys)))
     names = None
     if labels.pos_seen:  # without parts of speech, which words are names isn't known
         names = name_ids(keys, forms_by_key, labels.names)

@@ -13,7 +13,7 @@ import build_fm_index  # noqa: E402
 import safe_search_list  # noqa: E402
 from build_fm_index import (  # noqa: E402
     Labels, bitset, candidate_keys, display_forms, explicit_keys, name_ids, read_safe_search_list, safe_review_rows,
-    word_lengths,
+    letter_masks, word_lengths,
 )
 
 
@@ -267,6 +267,17 @@ class Keys(unittest.TestCase):
         lengths = word_lengths(["a", "ice cream", "hawaiʻi", "x" * 300, "naïve"])
         self.assertEqual(lengths.tolist(), [1, 9, 7, 255, 5])
         self.assertEqual(lengths.dtype.str, "|u1")
+
+    def test_letter_masks_say_which_letters_a_key_has(self):
+        # a-z in bits 0-25, then a hyphen (26), a space (27) and an apostrophe (28); nothing else.
+        masks = letter_masks(["abc", "zz", "ice-cream", "o'clock", "ʻ1é"])
+        self.assertEqual(masks.dtype.str, "<u4")
+        self.assertEqual(masks[0], 0b111)
+        self.assertEqual(masks[1], 1 << 25)
+        ice = sum(1 << (ord(c) - 97) for c in "icream") | 1 << 26
+        self.assertEqual(masks[2], ice)
+        self.assertEqual(masks[3] >> 28 & 1, 1)
+        self.assertEqual(masks[4], 0)
 
     def test_a_bits_column_sets_bit_id_mod_32_of_little_endian_word_id_div_32(self):
         bits = bitset([0, 31, 32, 34], 40)

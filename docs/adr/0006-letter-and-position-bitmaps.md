@@ -1,6 +1,7 @@
 # ADR-0006: FM-index stays the engine; letters and positions as bitmaps beside it
 
-- **Status:** Proposed (each step lands only after its measurement gate, below)
+- **Status:** Proposed; step 1 (conditions over fragments, the `LTRS` column) built on
+  2026-12-13, see "Staged" (each step lands only after its measurement gate, below)
 - **Date:** 2026-11-05
 - **Deciders:** project owner
 - **Builds on:** [ADR-0003](0003-filters-from-word-columns.md) (word columns, one compiled
@@ -140,6 +141,47 @@ Bench scripts beside `bench/definitions_packing.py`, on a full build; results re
 | Compiling a letter condition | ≤ 15 ms on CPU slowed 4× |
 | Positions layer | file ≤ 12 MB compressed; a pattern compiles in ≤ 30 ms on CPU slowed 4×; adds nothing to the time to first search |
 | Memory | letters in use + planes resident ≤ 30 MB on top of today |
+
+## Staged (2026-12-13)
+
+What's built, and how it departs from the plan above:
+
+- **Typed, not a menu.** Conditions are typed after the fragment in the search box
+  (`src/query.ts`): `ate AND contains b OR doesn't have c`, `ate +b -c`, brackets, quotes.
+  The first fragment is the search; the whole text is one boolean expression its words must
+  satisfy, the fragment taken as true inside its own list. So `ate OR ing` is not a union
+  (every word in the "ate" list already passes); that needs a merge of two FM-index lists
+  and isn't built. Section 5's menu controls are still open.
+- **Atoms are fragments, not only letters.** A condition names any fragment. A single
+  letter (a–z, hyphen, space, apostrophe) reads `LTRS`; anything longer, or any letter in an
+  index without `LTRS`, is the set of words containing it, from an FM-index walk to
+  completion (`src/conditions.ts`, the "and also contains" step of Consequences, cached: 48
+  sets). The walk runs in the worker in 12 ms slices, so the next keystroke takes over.
+- **`LTRS` as planned** (u32: a–z, then hyphen, space, apostrophe; no digit or
+  "other" flag yet), written by the builder and, for an index already built, by
+  `scripts/add_letter_column.py`, which reads the keys back out of the BWT (8 s for the full
+  list; every letter's set checked identical to the FM-index walk's).
+- **Not built:** letter counts (`LCNT`), the positions layer, condition-only lists (text
+  with no fragment first asks for one), deriving `LTRS` in the app (one pass over the BWT is
+  0.7 s but needs a 65 MB last-to-first table: too much for a cheap phone, so it's left to
+  the data build).
+
+Measured on the released list (1,357,380 words, `data-b0d819c2`), Node on a desktop CPU,
+default filters, not CPU-slowed (the gates' 4× slowdown is still to run):
+
+| | without `LTRS` (FM walks) | with `LTRS` |
+|---|---|---|
+| `LTRS` size | — | 5.43 MB raw, 3.11 MB gzip -9, 2.94 MB brotli (gate ≤ 3.5 MB: met) |
+| `"ate" AND contains "b" OR doesn't have "c"`, first use | 571 ms preparing, then 24 ms first page | 14 ms to the first page |
+| `ing +e -s`, first use | 2,651 ms preparing ("s" and "e" are common) | (letters at once) |
+| `e AND b`, first use | 131 ms + 15 ms first page | 16 ms |
+| `tion AND (al OR ic)` | 187 ms + 7 ms (two-letter fragments: walks either way) | same |
+| one letter's walk | "q" 12 ms, "b" 114 ms, "e" 1,024 ms, " " 353 ms | ~5 ms per letter from the column |
+
+Opening the index costs nothing more with `LTRS` (a view on the file). Until a data release
+carries the column, the first use of a common letter waits up to a few seconds on a desktop,
+likely several times that on a phone (unmeasured): ship the column with the next data
+release.
 
 ## Consequences
 

@@ -22,6 +22,7 @@ import { starterUrl } from "../src/starter";
 import { landingRow, landingWindow } from "../src/landing";
 import { PAGE_SIZE, type FromWorker, type ToWorker } from "./protocol";
 import { FRAGMENTS } from "./examples";
+import { queryKey } from "../src/query";
 
 /** Background counting runs in slices this long, so requests aren't held up. */
 const COUNT_SLICE_MS = 12;
@@ -293,10 +294,28 @@ async function loadDefinitions(url: string, index: WordKeys, inPlace: boolean, a
   }
 }
 
-function search({ seq, query, land }: Extract<ToWorker, { type: "search" }>) {
+let preparingTimer: ReturnType<typeof setTimeout> | undefined;
+
+function search(data: Extract<ToWorker, { type: "search" }>) {
+  const { seq, query, land } = data;
+  clearTimeout(preparingTimer);
+  // A condition's letters, the first time they're used: worked out in slices, so a newer
+  // search (the next keystroke) takes over rather than waiting behind them.
+  const work = completer!.preparing(query);
+  if (work) {
+    scope.postMessage({ type: "preparing", seq });
+    const slice = () => {
+      const started = performance.now();
+      while (performance.now() - started < COUNT_SLICE_MS) if (work.step(20_000)) return search(data);
+      preparingTimer = setTimeout(slice, 0);
+    };
+    preparingTimer = setTimeout(slice, 0);
+    return;
+  }
   // Re-asking for the same query (a setting unchanged) keeps the work done.
-  if (!matches || matches.query !== normalize(query) || matchesFilters !== filterKey(filters)) {
-    const counted = aheadFilters === filterKey(filters) ? ahead.get(normalize(query)) : undefined;
+  const key = queryKey(query);
+  if (!matches || matches.key !== key || matchesFilters !== filterKey(filters)) {
+    const counted = aheadFilters === filterKey(filters) ? ahead.get(key) : undefined;
     matches = counted ?? completer!.search(query, { filters });
     matchesFilters = filterKey(filters);
   }
@@ -334,7 +353,7 @@ function sendRows(from: number, to: number, seek?: { offset: number; row: number
   scope.postMessage({
     type: "rows",
     seq: matchesSeq,
-    query: m.query,
+    query: m.key,
     from,
     items,
     known: m.known,
@@ -377,7 +396,7 @@ function countInBackground(m: Matches) {
     if (m !== matches) return; // a newer search took over
     const started = performance.now();
     while (!m.complete && performance.now() - started < COUNT_SLICE_MS) m.count(20_000);
-    if (m.complete) scope.postMessage({ type: "counts", query: m.query, counts: countsOf(m, matchesFilters) });
+    if (m.complete) scope.postMessage({ type: "counts", query: m.key, counts: countsOf(m, matchesFilters) });
     else countTimer = setTimeout(slice, 0);
   };
   countTimer = setTimeout(slice, 0);

@@ -1,15 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { CONTROLS, ShuffleBag, TOUR, Tour } from "../web/guide";
 
-// The first-run tour: four things to do, in order, each shown and then asked for, once.
+// The first-run tour: five things to do, in order, each shown and then asked for, once.
 // And How It Works, the help sheet behind the "?".
 
 describe("How It Works", () => {
   it("lists every control: what to do, then what it's for, read as one sentence", () => {
     expect(CONTROLS.map((c) => [c.how, c.does])).toEqual([
       ["Search a fragment", "to find every word containing it"],
-      ["Hold a word", "to peek at its meaning"],
+      ["Add AND, OR, NOT", "to narrow it by letters: ate AND b OR NOT c"],
       ["Tap a word", "to open its full entry"],
+      ["Hold a word", "to copy it"],
       ["Hold beside a word, then slide", "to move where the fragment lands mid-word"],
       ["Tap the funnel", "to filter words by length"],
       ["Tap the cog", "to choose what the list shows, like safe search"],
@@ -23,7 +24,7 @@ describe("the tour", () => {
     expect(TOUR.map((s) => [s.event, s.screen, `${s.how} ${s.does}`])).toEqual([
       ["searched", "start", "Tap a fragment below to search for it and open every word with it inside:"],
       ["scrubbed", "results", "Hold beside a word, then slide to move where the fragment lands mid-word:"],
-      ["peeked", "results", "Press & Hold a word to peek at what it means:"],
+      ["copied", "results", "Press & Hold a word to copy it:"],
       ["filtered", "results", "Tap the funnel to filter words by length:"],
       ["set", "results", "Tap the cog to choose what the list shows, like safe search:"],
     ]);
@@ -38,15 +39,15 @@ describe("the tour", () => {
 
   it("moves on only when the step asked for is done", () => {
     const tour = new Tour(null);
-    expect(tour.done("peeked")).toBe(false); // ahead of its turn: not counted
+    expect(tour.done("copied")).toBe(false); // ahead of its turn: not counted
     expect(tour.done("scrubbed")).toBe(false);
     expect(tour.current?.event).toBe("searched");
     expect(tour.done("searched")).toBe(true);
     expect(tour.current?.event).toBe("scrubbed");
     expect(tour.number).toBe(2);
-    expect(tour.done("peeked")).toBe(false); // still not its turn
+    expect(tour.done("copied")).toBe(false); // still not its turn
     expect(tour.done("scrubbed")).toBe(true);
-    expect(tour.done("peeked")).toBe(true);
+    expect(tour.done("copied")).toBe(true);
     expect(tour.number).toBe(4);
     expect(tour.done("set")).toBe(false); // the cog before the funnel: not yet
     expect(tour.done("filtered")).toBe(true);
@@ -95,7 +96,7 @@ function seeded(seed: number) {
   };
 }
 
-describe("the shuffle bag (which word the peek step lights next)", () => {
+describe("the shuffle bag (which word the copy step lights next)", () => {
   const words = ["a", "b", "c", "d", "e", "f", "g"];
 
   it("gives every word on offer a turn before any comes round again", () => {

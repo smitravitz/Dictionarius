@@ -18,6 +18,8 @@ import { splitOnFragment } from "../src/highlight";
 import { PAGE_SIZE } from "./protocol";
 
 export const ROW_HEIGHT = 52;
+/** How long a tapped word's pulse takes before its page opens (ms). */
+export const PULSE_MS = 170;
 const OVERSCAN = 8; // rows rendered beyond each edge of the viewport
 const PREFETCH_ROWS = 25; // ask for the next page when this close to the end of what's known
 const MAX_HEIGHT = 8_000_000;
@@ -55,8 +57,45 @@ export class ResultsList {
     list.addEventListener("click", (event) => {
       const li = (event.target as Element).closest<HTMLElement>("li[data-row]");
       const s = li ? this.rows.get(Number(li.dataset.row)) : undefined;
-      if (s) this.events.choose(s);
+      if (s && li) this.pulseThen(li, () => this.events.choose(s));
     });
+  }
+
+  private opening = false; // a tapped word is pulsing on its way to its page
+
+  /** A tapped word swells a little and settles back (about a sixth of a second, on the
+   *  compositor: transform only), then its page opens. A second tap meanwhile does nothing. */
+  private pulseThen(li: HTMLElement, open: () => void) {
+    if (this.opening) return;
+    const line = li.querySelector<HTMLElement>(".line");
+    const frag = li.querySelector<HTMLElement>(".frag");
+    if (!line || matchMedia("(prefers-reduced-motion: reduce)").matches || typeof line.animate !== "function") return open();
+    this.opening = true;
+    // Swell from the middle of the word's letters, so it grows in place rather than drifting.
+    const letters = li.querySelectorAll<HTMLElement>(".before, .frag, .after");
+    const first = letters[0];
+    const last = letters[letters.length - 1];
+    const middle = first && last ? (first.offsetLeft + last.offsetLeft + last.offsetWidth) / 2 : (frag?.offsetLeft ?? 0);
+    line.style.transformOrigin = `${middle}px 50%`;
+    const pulse = line.animate(
+      [
+        { transform: "scale(1)", easing: "cubic-bezier(0.2, 0, 0.2, 1)" },
+        { transform: "scale(1.09)", offset: 0.55, easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
+        { transform: "scale(1)" },
+      ],
+      { duration: PULSE_MS },
+    );
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      this.opening = false;
+      line.style.transformOrigin = "";
+      open();
+    };
+    pulse.onfinish = finish;
+    pulse.oncancel = finish;
+    setTimeout(finish, PULSE_MS + 120); // a page in the background may not run the animation
   }
 
   /** Start showing results for a new search (its first page is on its way). */

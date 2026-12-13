@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { entryView, glossParts, peekView } from "../src/entry-view";
+import { entryView, glossParts } from "../src/entry-view";
 import type { Definition } from "../src/definitions";
 
 // What a word's entry shows: each written form's word classes in order,
 // numbered meanings with their labels, safe search's meanings left out (and
-// counted), and the peek: the first meanings, and how many more there are.
+// counted).
 
 const serene: Definition[] = [
   { form: "serene", pos: "adj", meanings: [{ gloss: "Calm, peaceful." }, { gloss: "Clear, fair.", labels: ["archaic"] }] },
@@ -60,30 +60,6 @@ describe("examples of use", () => {
     expect(view.classes[0].meanings.map((m) => m.example)).toEqual(["The jelly began to zorble.", undefined]);
   });
 
-  it("leaves them out of the peek, which is meanings only", () => {
-    const view = entryView([{ form: "zorble", pos: "verb", meanings: [{ gloss: "To wobble.", example: "It zorbled." }] }], { safe: true });
-    expect(peekView(view)!.meanings[0]).not.toHaveProperty("example");
-  });
-});
-
-describe("peekView", () => {
-  it("shows the first word class's first two meanings, and how many more the entry has", () => {
-    expect(peekView(entryView(serene, { safe: false }))).toEqual({
-      form: "serene",
-      pos: "adjective",
-      meanings: [
-        { n: 1, gloss: "Calm, peaceful.", labels: [], links: [] },
-        { n: 2, gloss: "Clear, fair.", labels: ["archaic"], links: [] },
-      ],
-      more: 3,
-      hidden: 0,
-    });
-    expect(peekView(entryView(serene, { safe: true }))!.more).toBe(2); // the hidden one isn't "more"
-  });
-
-  it("has nothing to show when safe search hides every meaning", () => {
-    expect(peekView({ classes: [], hidden: 2, ipa: [] })).toBeNull();
-  });
 });
 
 describe("pronunciation and origin brief", () => {

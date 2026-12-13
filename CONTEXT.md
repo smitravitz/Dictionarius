@@ -50,17 +50,33 @@ decision or module makes it load-bearing.
   flips: 0 at the right edge, more letters leftward. The histogram still reads
   left to right.
 - **Scroller gestures** — what a press on the results means, decided in one
-  place (`web/scroller-gestures.ts`): a **tap** opens a word (on a touch screen
-  while typing, it only puts the keyboard away); a **hold** (380 ms) on a
-  blank spot beside the words shows the position slider, and the finger's first clear move
-  (16 px) decides: sideways scrubs, up or down lets it go and scrolls the list; a hold
-  (300 ms) anywhere up or down a row, across its word, **peeks** that word's definition; a moving finger
-  scrolls; the mouse drags the list or a row.
+  place (`web/scroller-gestures.ts`): a **tap** anywhere on a row opens its word, which
+  **pulses** (swells about 9% and settles, 170 ms, transform only) first (on a touch screen
+  while typing, it only puts the keyboard away; a finger may stray 12 px and still tap); a
+  **hold** (380 ms) on a blank spot beside the words shows the position slider, and the
+  finger's first clear move (16 px) decides: sideways scrubs, up or down lets it go and
+  scrolls the list; a hold (300 ms) anywhere up or down a row, across its word and 28 px
+  either side, **copies** that word; a moving finger scrolls; the mouse drags the list or a row.
 - **Edge strips** — in the Android app, a strip down each side of the results,
   centred on their lower half, where the phone's own edge swipe (Back) is
   turned off, so a thumb holding the slider's ends isn't taken away mid-slide
   (`web/edge-gestures.ts`, `EdgeGesturesPlugin`). Android allows 200 dp per
   edge.
+- **Query** — what's typed, read (`src/query.ts`): the **fragment** (the first term: the
+  search the FM-index answers, in its order, with its counts) and optionally a
+  **condition** after it: AND / OR / NOT (also `&` `+`, `|`, `-` `!`, and words such as
+  *contains*, *without*, *doesn't have*) over other fragments, in quotes or not, the usual
+  precedence, brackets to group. The fragment holds inside its own list, so `ate AND b OR
+  NOT c` is the condition `b OR NOT c` on the words with "ate". Text with no operator and
+  no quotes is a plain fragment, spaces and all, and the first word is always a term (so
+  "not", "-ism" and "orange" search as typed). Text still being typed is read as if it
+  stopped before what's unfinished.
+- **Condition** — a set over word ids (`src/conditions.ts`, ADR-0006): each fragment it names
+  becomes the words containing it, from the `LTRS` letter column when the index has one
+  (a–z, hyphen, space, apostrophe: at once), else by walking the FM-index (a few ms for a
+  rare letter, about a second for "e", worked out in slices so the next keystroke never
+  waits); then whole-bitmap AND / OR / NOT, joined to the filters' `WordFilter`. Shown
+  under the summary ("Only words with “b” or without “c”") with a cross that takes it out.
 - **Filter** — a rule that leaves words out of every search (`src/filters.ts`):
   a **switch** in Settings (safe search; *Disable phrases*, entries with spaces;
   *Disable names*, proper nouns; all on by default, so only common words show;
@@ -72,7 +88,7 @@ decision or module makes it load-bearing.
   one **WordFilter** that every list and count goes through (ADR-0003).
 - **Tour** — what a first run is shown (`web/guide.ts`, drawn by `web/coach.ts`): five
   things to do, in order, each moving on only when the person does it: search (tap a fragment),
-  scrub (hold beside a word and slide), **peek** (hold a word), filters (the funnel),
+  scrub (hold beside a word and slide), **copy** (hold a word), filters (the funnel),
   settings (the cog). A note at the foot says which ("2 of 5"), never covering what it's
   about; a step done is ticked, and the next waits until the person has let go and been still
   a moment (`web/hands.ts`). Each step's **show** (`web/tour-shows.ts`) acts it out, then
@@ -132,8 +148,11 @@ decision or module makes it load-bearing.
   `web/swipe.ts`) steps along it: rightward back, leftward forward. Back goes
   straight to the results, keeping the trail, so a swipe leftward from there
   goes down it again.
-- **Peek** — hold a word in the results to see its first two meanings beside
-  the row until the finger lifts (`web/peek.ts`).
+- **Copy** — hold a word in the results to copy it (`web/copy-word.ts`): the
+  clipboard gets its written form, and "Copied “serene”" shows over its row for about a
+  second. Tried when the hold fires and, where the browser refuses that (Safari wants a
+  touch), again as the finger lifts. It replaced the **peek** (the first meanings beside
+  the row), which ADR-0004 and ADR-0008 still mention.
 
 ## Where it runs (ADR-0009)
 

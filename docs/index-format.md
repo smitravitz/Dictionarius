@@ -206,6 +206,7 @@ found by name; a reader that doesn't know a column ignores it, and an index
 without one simply doesn't offer what needs it. Two layouts:
 
 - **u8**: `k` bytes, byte *i* for word *i*.
+- **u32**: `k` little-endian u32 numbers, number *i* for word *i*.
 - **bits**: `⌈k / 32⌉` little-endian u32 numbers; word *i* is bit `i % 32` of
   number `i >> 5`.
 
@@ -213,10 +214,13 @@ without one simply doesn't offer what needs it. Two layouts:
 |---|---|---|---|
 | `SHAPE` | u8 | 0 = one word, 1 = hyphenated, 2 = has spaces (a phrase) | always (flag bit 2) |
 | `LEN` | u8 | characters (code points) in the key, capped at 255; the app counts letters before a match the same way | always |
+| `LTRS` | u32 | which letters the key has: bit *i* for `a`+*i* (a–z, bits 0–25), bit 26 a hyphen, 27 a space, 28 an apostrophe; 29–31 spare ([ADR-0006](adr/0006-letter-and-position-bitmaps.md)) | always, since 2026-12; older indexes get it from `scripts/add_letter_column.py` (no dump needed) |
 | `NAME` | bits | set for a proper noun: the most common written form's main meaning (first glossed meaning of its first entry) has part of speech `name`, decided like *Safe search* (`turkey` ties with `Turkey` and stays a common word) | when the input said parts of speech (a dump, or a labels cache from one) |
 
 The app's filters (`src/filters.ts`) read these: *phrases* hides `SHAPE` 2,
-*names* hides `NAME`, *word length* keeps `LEN` within a range. Adding a column:
+*names* hides `NAME`, *word length* keeps `LEN` within a range; a search's
+conditions (`src/conditions.ts`) read `LTRS` for single letters, and walk the
+FM-index for anything else, or for every letter in an index without it. Adding a column:
 write it in `scripts/build_fm_index.py` (see `word_lengths`, `bitset`), add a
 row here and a sample to the golden file, then a filter entry.
 

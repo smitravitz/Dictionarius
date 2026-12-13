@@ -54,6 +54,7 @@ export type FromWorker =
   | {
       type: "rows";
       seq: number;
+      /** the search's key (src/query.ts): its fragment, and its conditions if any */
       query: string;
       /** row of the first item */
       from: number;
@@ -68,6 +69,8 @@ export type FromWorker =
       /** set when answering a suggestion's search: the row its list opens at (counts are complete) */
       landAt?: number;
     }
+  /** A search's conditions need their letters worked out first (a moment, the first time). */
+  | { type: "preparing"; seq: number }
   /** Counting finished in the background (for the query in `query`). */
   | { type: "counts"; query: string; counts: Counts }
   /** null: no definitions for that word (or no definitions file). `unavailable`: they

@@ -12,15 +12,16 @@ export interface Control {
 /** How It Works: the help sheet's list. */
 export const CONTROLS: readonly Control[] = [
   { how: "Search a fragment", does: "to find every word containing it" },
-  { how: "Hold a word", does: "to peek at its meaning" },
+  { how: "Add AND, OR, NOT", does: "to narrow it by letters: ate AND b OR NOT c" },
   { how: "Tap a word", does: "to open its full entry" },
+  { how: "Hold a word", does: "to copy it" },
   { how: "Hold beside a word, then slide", does: "to move where the fragment lands mid-word" },
   { how: "Tap the funnel", does: "to filter words by length" },
   { how: "Tap the cog", does: "to choose what the list shows, like safe search" },
 ];
 
 /** What the person did that a step asks for (main.ts reports these). */
-export type TourEvent = "searched" | "scrubbed" | "peeked" | "filtered" | "set";
+export type TourEvent = "searched" | "scrubbed" | "copied" | "filtered" | "set";
 
 export interface TourStep {
   event: TourEvent;
@@ -35,7 +36,7 @@ export interface TourStep {
 export const TOUR: readonly TourStep[] = [
   { event: "searched", screen: "start", how: "Tap a fragment below", does: "to search for it and open every word with it inside:" },
   { event: "scrubbed", screen: "results", how: "Hold beside a word, then slide", does: "to move where the fragment lands mid-word:" },
-  { event: "peeked", screen: "results", how: "Press & Hold a word", does: "to peek at what it means:" },
+  { event: "copied", screen: "results", how: "Press & Hold a word", does: "to copy it:" },
   { event: "filtered", screen: "results", how: "Tap the funnel", does: "to filter words by length:" },
   { event: "set", screen: "results", how: "Tap the cog", does: "to choose what the list shows, like safe search:" },
 ];

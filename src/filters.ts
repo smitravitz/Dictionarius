@@ -160,11 +160,12 @@ export class Filters {
     return out;
   }
 
-  /** The words `state` leaves out, or null when it leaves out none. */
-  compile(state: FilterState = {}): WordFilter | null {
-    const signature = filterKey(state);
+  /** The words `state` leaves out, and `also` (a search's conditions: words they don't
+   *  keep, known by `key`), or null when that's none. */
+  compile(state: FilterState = {}, also: { key: string; bits: Uint32Array } | null = null): WordFilter | null {
+    const signature = also ? `${filterKey(state)}\u0002${also.key}` : filterKey(state);
     if (this.compiled?.signature === signature) return this.compiled.filter;
-    const sets: Uint32Array[] = [];
+    const sets: Uint32Array[] = also ? [also.bits] : [];
     for (const f of FILTERS) {
       const value = state[f.id];
       const part = f.kind === "switch" ? this.part(f, value === true) : this.part(f, value);

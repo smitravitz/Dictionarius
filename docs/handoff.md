@@ -3,7 +3,7 @@
 Read this first in a new chat, then `.claude/CLAUDE.md`. Update it at the end of any
 session that changes what's below (newest state only; history lives in git).
 
-_Last updated: 2026-11-16 (branch `tutorial-and-help-wording`: fragment wording, help sheet, wheels shown in the tour, no Install in Settings; unreleased), at v0.7.6, the first release with a Play app bundle (its run's `play-app-bundle`) and the store work (ADR-0010); in no store yet. Next: Google Play's internal test track._
+_Last updated: 2026-12-13 (branch `boolean-search-and-copy`: conditions after a fragment, hold a word to copy it, a tapped word pulses; unreleased), at v0.7.6, the first release with a Play app bundle (its run's `play-app-bundle`) and the store work (ADR-0010); in no store yet. Next: Google Play's internal test track._
 
 ## What it is
 
@@ -80,7 +80,7 @@ built from the English Wiktionary dump by `scripts/build_fm_index.py`.
   every device, a switch in Settings; the title (top left) also goes home. The funnel's filters
   are no longer kept between starts; Settings' switches are, and the installed app asks for
   persistent storage.
-- A first-run tour (5 steps, in order: search, scrub, peek, filters, settings; each shown,
+- A first-run tour (5 steps, in order: search, scrub, copy, filters, settings; each shown,
   then asked for, what to touch lit in place, the slider and the Filters sheet's two wheels each shown by a touch) and How It Works behind the "?" (`web/guide.ts`,
   `web/coach.ts`, `web/tour-shows.ts`, `web/hands.ts`).
   Guarded by `e2e/tour.spec.ts` (including a frame-by-frame smoothness check), the Playwright
@@ -96,7 +96,7 @@ built from the English Wiktionary dump by `scripts/build_fm_index.py`.
   read "A free, fully offline English dictionary that finds a word from any part of it."
   with the Pages link as its website (settings writes are blocked from agent sessions).
 - Web app on Pages (ADR-0008, released in v0.7.0): the loading screen waits only for the
-  starter (`<list>.starter.json`, ~93 KB gzipped); suggestions, peeks and word pages work at
+  starter (`<list>.starter.json`, ~93 KB gzipped); suggestions and word pages work at
   once; the word list comes gzipped (13.7 MB) behind it; a data worker then keeps every file
   on the device and a service worker keeps the page, so later visits work offline. Built by
   `tools/web-data.ts` when `DICTIONARIUS_WEB=1` (pages.yml); the APK is unchanged. Check on Pages that Range requests come back exact (206) and that Settings
@@ -147,7 +147,22 @@ built from the English Wiktionary dump by `scripts/build_fm_index.py`.
   after each Pages deploy and by hand), which has never run on GitHub: its Edge install step
   and its first results are unseen.
 
+- Conditions (ADR-0006 step 1, branch `boolean-search-and-copy`, unreleased): `ate AND
+  contains b OR doesn't have c` (also `+ - & | !`, quotes, brackets) lists the fragment's
+  words that meet it, counted as any search, the condition shown under the summary with a
+  cross (`src/query.ts`, `src/conditions.ts`, `e2e/conditions.spec.ts`). Letters read the
+  `LTRS` column; the released data hasn't it, so until then they come from FM-index walks:
+  up to ~2.7 s the first time for common letters on a desktop (ADR-0006, "Staged").
+  Hold a word copies it (the peek is gone); a tapped word pulses 170 ms before its page;
+  a hold reaches 28 px past a word's letters and a finger's tap may stray 12 px.
+
 ## Open items
+
+**First: ship `LTRS`.** `python scripts/add_letter_column.py headwords.bin` on the pinned data
+(no dump needed; 8 s), update `data/headwords.sha256`, upload a `data-…` release
+(`scripts/setup-release.sh`). Then run ADR-0006's gates with the CPU slowed 4×, and check
+on a phone that copy works in the Android app (WebView clipboard) and on an iPhone
+(Safari wants a touch: the copy retries as the finger lifts).
 
 0. **Stores (ADR-0010), first release as the app is; ADR-0005, 0006 and 0007 are not needed
    for it.** In order:

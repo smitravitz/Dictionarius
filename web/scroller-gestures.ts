@@ -4,11 +4,11 @@
  * - A tap opens the word under it. On a touch screen while typing, it only
  *   puts the keyboard away: the keyboard closing moves the list under the
  *   finger, so the tap would land on a word nobody aimed at.
- * - A hold on a word peeks at its definition until the finger lifts. "On a
- *   word" is anywhere up or down its row across the word's width, so a hold
- *   between two rows peeks the nearer word (the rows meet halfway).
+ * - A hold on a word copies it to the clipboard. "On a word" is anywhere up
+ *   or down its row across the word's width (and a fingertip either side), so
+ *   a hold between two rows takes the nearer word (the rows meet halfway).
  * - A hold on a blank spot (beside the words, not between them) shows the
- *   position slider, a little later than a peek. The finger's first clear
+ *   position slider, a little later than a copy. The finger's first clear
  *   move then decides: sideways scrubs (the slider follows the finger until
  *   it lifts); up or down lets the slider go and scrolls the list.
  * - A finger that moves is scrolling, which the browser does itself.
@@ -22,10 +22,14 @@
 
 export const HOLD_MS = 300; // a hold on a word: well under Android's long-press (400 ms), so ours comes first
 export const ARM_MS = 380; // a hold on a blank spot: a beat longer, so a resting finger doesn't open the slider (still under 400)
-const SLOP = 8; // moving further than this means scrolling or dragging, not a tap or hold
+const SLOP = 8; // a mouse moving further than this is dragging, not a click or hold
+/** A finger rolls a little as it taps, more at a word's edge: it can stray this far and still
+ *  be a tap. (The browser's own scroll takes over at about this distance anyway.) */
+const TOUCH_SLOP = 12;
 export const DECIDE = 16; // after a hold, moving this far says which way: sideways scrubs, up or down scrolls
-/** How far either side of a word's letters a press still counts as on it (a fingertip's width, about). */
-export const WORD_REACH = 16;
+/** How far either side of a word's letters a press still counts as on it: a fingertip's
+ *  width and more, so a press at a short word's edge isn't a dead zone. */
+export const WORD_REACH = 28;
 
 /** Whether screen x falls on the word of the row holding `target`: across its letters
  *  (give or take WORD_REACH), anywhere up or down the row. */
@@ -71,8 +75,8 @@ export interface PressStart {
 export type GestureAction =
   | { type: "cancel-hold" } // moved before the hold: no slider
   | { type: "arm"; x: number } // held a blank spot: show the slider (held at x), nothing chosen yet
-  | { type: "hold-word" } // held a word: peek at it
-  | { type: "release-word" } // let go of it: close the peek
+  | { type: "hold-word" } // held a word: copy it
+  | { type: "release-word" } // let go of it
   | { type: "slide"; x: number } // the slider follows the finger
   | { type: "unhold"; dx: number; dy: number } // held, then up or down: close the slider, scroll the list
   | { type: "release" } // close the slider
@@ -143,7 +147,7 @@ export class PressClassifier {
       case "pending":
         this.lastX = x;
         this.lastY = y;
-        if (Math.hypot(dx, dy) <= SLOP) return null;
+        if (Math.hypot(dx, dy) <= (p.pointerType === "mouse" ? SLOP : TOUCH_SLOP)) return null;
         if (p.pointerType === "mouse") {
           this.state = "dragging";
           this.axis = Math.abs(dx) > Math.abs(dy) && p.onRow ? "row" : "list";
@@ -210,10 +214,10 @@ export interface ScrollerGestureEvents {
   holdStart(x: number): boolean;
   holdMove(x: number): void;
   holdEnd(): void;
-  /** A word is held: peek at it (`target` is what the finger is on). */
-  peek(target: Element): void;
-  /** It was let go. */
-  unpeek(): void;
+  /** A word is held: copy it (`target` is what the finger is on). */
+  copy(target: Element): void;
+  /** It was let go (a copy the browser refused at the hold can be tried again now). */
+  copyEnd(): void;
 }
 
 /** Connects a PressClassifier to the results list's scroller. */
@@ -292,8 +296,8 @@ export class ScrollerGestures {
   private hold() {
     const action = this.classifier.hold();
     if (action?.type === "hold-word") {
-      this.holding = true; // the list stays put under the peek
-      this.events.peek(this.touched as Element);
+      this.holding = true; // the list stays put while the word is held
+      this.events.copy(this.touched as Element);
       return;
     }
     if (action?.type !== "arm") return;
@@ -347,7 +351,7 @@ export class ScrollerGestures {
     this.touched = null;
     this.holding = false;
     if (action?.type === "release") this.events.holdEnd();
-    if (action?.type === "release-word") this.events.unpeek();
+    if (action?.type === "release-word") this.events.copyEnd();
     if (action?.type === "drop") {
       this.scroller.classList.remove("dragging");
       if (action.axis === "list") this.coast(e.timeStamp);
