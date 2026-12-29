@@ -364,6 +364,21 @@ class GuardsGitHub(Case):
         self.assertEqual(report.problems, [])
 
 
+    def test_the_sweep_warns_and_goes_on_when_a_pull_requests_reviews_cant_be_read(self):
+        url = self.github.url + REPO
+        self.github.lists = {
+            f"{REPO}/issues": [[{"number": 1, "url": f"{url}/issues/1", "title": "Fix", "body": "Fix.", "pull_request": {}},
+                                {"number": 2, "url": f"{url}/issues/2", "title": "Bug", "body": "Bug.\n" + SESSION_LINK}]],
+            f"{REPO}/issues/comments": [[]],
+            f"{REPO}/pulls/comments": [[]],
+            f"{REPO}/releases": [[]],
+        }  # no reviews list for pull request #1: GitHub answers 404
+        report = self.run_event("workflow_dispatch", {})
+        self.assertEqual(report.problems, [])
+        self.assertEqual(report.warnings, ["pull request #1: its reviews couldn't be read (404)"])
+        self.same(self.github.objects[f"{REPO}/issues/2"], {"body": "Bug."})
+
+
 class HooksUseTheSameList(unittest.TestCase):
     """The git hooks and the Claude Code hook read .github/chat-traces.txt, as the workflow does."""
 

@@ -258,10 +258,13 @@ def sweep(github, report):
         earlier_versions(github, report, what, "description", issue.get("node_id"))
         if "pull_request" in issue:
             reviews = f"{github.repo}/pulls/{issue['number']}/reviews"
-            for review in github.pages(reviews):
-                what = f"review {review['id']} on pull request #{issue['number']}"
-                clean(github, report, what, f"{reviews}/{review['id']}", review, {"body": "text"}, "PUT")
-                earlier_versions(github, report, what, "text", review.get("node_id"))
+            try:
+                for review in github.pages(reviews):
+                    what = f"review {review['id']} on pull request #{issue['number']}"
+                    clean(github, report, what, f"{reviews}/{review['id']}", review, {"body": "text"}, "PUT")
+                    earlier_versions(github, report, what, "text", review.get("node_id"))
+            except urllib.error.HTTPError as error:  # one unreadable pull request must not stop the sweep
+                report.warnings.append(f"pull request #{issue['number']}: its reviews couldn't be read ({error.code})")
     for listing in ("issues/comments", "pulls/comments"):
         for comment in github.pages(f"{github.repo}/{listing}"):
             clean(github, report, f"comment {comment['id']}", comment["url"], comment, {"body": "text"})
