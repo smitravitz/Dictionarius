@@ -263,7 +263,7 @@ def sweep(github, report):
                     what = f"review {review['id']} on pull request #{issue['number']}"
                     clean(github, report, what, f"{reviews}/{review['id']}", review, {"body": "text"}, "PUT")
                     earlier_versions(github, report, what, "text", review.get("node_id"))
-            except urllib.error.HTTPError as error:  # one unreadable pull request must not stop the sweep
+            except urllib.error.HTTPError as error:  # an archived pull request answers 404 to the workflow token
                 report.warnings.append(f"pull request #{issue['number']}: its reviews couldn't be read ({error.code})")
     for listing in ("issues/comments", "pulls/comments"):
         for comment in github.pages(f"{github.repo}/{listing}"):
