@@ -110,8 +110,13 @@ class GitHub:
         request = urllib.request.Request(url, method=method, data=None if data is None else json.dumps(data).encode(), headers={
             "Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json", "User-Agent": "no-chat-traces"})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return json.load(response), response.headers.get("Link", "")
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.load(response), response.headers.get("Link", "")
+        except urllib.error.HTTPError as error:  # DIAG: which address, and why
+            body = error.read().decode(errors="replace")[:300]
+            print(f"DIAG {method} {url[len(self.api):]} -> {error.code} {body}", flush=True)
+            raise
 
     def get(self, url):
         return self.request("GET", url)[0]
@@ -281,7 +286,16 @@ def run(name, payload, github, folder):
             continue
         clean(github, report, what, url, current, fields, method)
         earlier_versions(github, report, what, fields.get("body", "text"), node_id)
-    if name in ("schedule", "workflow_dispatch"):
+    if name in ("schedule", "workflow_dispatch", "push"):  # DIAG: sweep on push too
+        if name == "push":
+            real = github.request
+            def read_only(method, url, data=None):
+                if method not in ("GET", "POST"):
+                    raise SystemExit(f"DIAG would write {method} {url[len(github.api):]}")
+                return real(method, url, data)
+            github.request = read_only
+            for issue in github.pages(f"{github.repo}/issues?state=all"):
+                print("DIAG issue", issue["number"], "pull_request" in issue, flush=True)
         sweep(github, report)
         report.problems += commit_problems(folder, ["--all"])
         for line in _git(folder, "for-each-ref", "refs/tags", "--format=%(refname:short) %(objectname)").splitlines():
